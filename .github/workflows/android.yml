@@ -1,0 +1,63 @@
+name: Android Office build and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: bash scripts/fetch-toolchain.sh
+      - run: bash scripts/build-office.sh
+      - name: Sign tagged release if key configured
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          LEAF_RELEASE_KEY_B64: ${{ secrets.LEAF_RELEASE_KEY_B64 }}
+          LEAF_RELEASE_PASSWORD: ${{ secrets.LEAF_RELEASE_PASSWORD }}
+        run: bash scripts/sign-office.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: leaf-office-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: leaf-office-${{ github.sha }}
+          path: dist
+      - name: Publish immutable tagged preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^VERSION_NAME=//p' version.properties)
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          notes=$(mktemp)
+          cp docs/RELEASE-NOTES.md "$notes"
+          if [[ -f dist/UNSIGNED-NOTICE.txt ]];then printf '\n**Unsigned preview; must be signed before installation.**\n' >> "$notes";fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1;then echo 'Release already exists; leaving it unchanged';exit 0;fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Leaf $version" --prerelease --notes-file "$notes" dist/*

@@ -1,0 +1,169 @@
+{
+  "1": [
+    {
+      "renderer": "LibreOffice reference",
+      "page_px": [
+        612,
+        792
+      ],
+      "green_heading_bounds": [
+        59,
+        121,
+        329,
+        158
+      ],
+      "table_fill_bounds": [
+        53,
+        310,
+        548,
+        331
+      ],
+      "image_backdrop_bounds": [
+        66,
+        415,
+        283,
+        524
+      ],
+      "title_border_bounds": null
+    },
+    {
+      "renderer": "Leaf QA v8 \u00b7 before",
+      "page_px": [
+        612,
+        792
+      ],
+      "green_heading_bounds": [
+        60,
+        126,
+        356,
+        159
+      ],
+      "table_fill_bounds": [
+        58,
+        305,
+        554,
+        321
+      ],
+      "image_backdrop_bounds": [
+        198,
+        390,
+        414,
+        498
+      ],
+      "title_border_bounds": null
+    },
+    {
+      "renderer": "Leaf QA v9 \u00b7 after",
+      "page_px": [
+        612,
+        792
+      ],
+      "green_heading_bounds": [
+        60,
+        120,
+        331,
+        154
+      ],
+      "table_fill_bounds": [
+        53,
+        293,
+        548,
+        313
+      ],
+      "image_backdrop_bounds": [
+        58,
+        394,
+        273,
+        502
+      ],
+      "title_border_bounds": [
+        58,
+        90,
+        554,
+        91
+      ]
+    }
+  ],
+  "2": [
+    {
+      "renderer": "LibreOffice reference",
+      "page_px": [
+        612,
+        792
+      ],
+      "green_heading_bounds": [
+        59,
+        60,
+        373,
+        78
+      ]
+    },
+    {
+      "renderer": "Leaf QA v8 \u00b7 before",
+      "page_px": [
+        612,
+        792
+      ],
+      "green_heading_bounds": [
+        60,
+        102,
+        412,
+        123
+      ]
+    },
+    {
+      "renderer": "Leaf QA v9 \u00b7 after",
+      "page_px": [
+        612,
+        792
+      ],
+      "green_heading_bounds": [
+        59,
+        59,
+        375,
+        78
+      ]
+    }
+  ],
+  "3": [
+    {
+      "renderer": "LibreOffice reference",
+      "page_px": [
+        792,
+        612
+      ],
+      "green_heading_bounds": [
+        59,
+        76,
+        222,
+        94
+      ]
+    },
+    {
+      "renderer": "Leaf QA v8 \u00b7 before",
+      "page_px": [
+        792,
+        612
+      ],
+      "green_heading_bounds": [
+        60,
+        58,
+        248,
+        79
+      ]
+    },
+    {
+      "renderer": "Leaf QA v9 \u00b7 after",
+      "page_px": [
+        792,
+        612
+      ],
+      "green_heading_bounds": [
+        60,
+        83,
+        222,
+        102
+      ]
+    }
+  ]
+}

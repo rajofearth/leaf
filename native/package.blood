@@ -1,0 +1,6 @@
+Package {
+    name: "leafcsv"
+    version: "0.1.0"
+    entry: "leafcsv.main"
+    ffi: Ffi { symbols: ["leaf_csv_rows"] }
+}

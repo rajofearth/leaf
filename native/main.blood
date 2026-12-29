@@ -1,0 +1,45 @@
+namespace leafcsv
+
+// Parse CSV record starts, not every cell: one bounded offset per logical row.
+// RFC 4180 quoted fields can contain separators, CR/LF and escaped double quotes.
+pub fn record_offsets(data: [u8], delimiter: u8, mut starts: [u32]) -> i32 {
+    if starts.len() == 0 { return -1 }
+    starts[0] = 0
+    let count: u64 = 1
+    let i: u64 = 0
+    let quote = false
+    let at_start = true
+    while i < data.len() {
+        let c = data[i]
+        if quote {
+            if c == 34 {
+                if i + 1 < data.len() && data[i+1] == 34 { i += 2; continue }
+                quote = false
+            }
+        } else if c == 34 && at_start {
+            quote = true
+            at_start = false
+        } else if c == delimiter {
+            at_start = true
+        } else if c == 10 || c == 13 {
+            if c == 13 && i + 1 < data.len() && data[i+1] == 10 { i += 1 }
+            if i + 1 < data.len() {
+                if count >= starts.len() { return -2 }
+                starts[count] = (i+1).to_u32()
+                count += 1
+            }
+            at_start = true
+        } else { at_start = false }
+        i += 1
+    }
+    if quote { return -3 }
+    if data.len()==0 {0} else {count.to_i32()}
+}
+@export("leaf_csv_rows") pub fn leaf_csv_rows(data: [u8], delimiter: u8, mut starts: [u32]) -> i32 {
+    record_offsets(data, delimiter, mut starts)
+}
+pub fn main() -> u8 {0}
+test "empty" { let a=Vec.filled<u32>(3,0); assert record_offsets([],44,mut a)==0 }
+test "simple rows" { let a=Vec.filled<u32>(4,0); assert record_offsets([97,44,98,10,99,44,100],44,mut a)==2; assert a[1]==4 }
+test "quoted newline" { let a=Vec.filled<u32>(4,0); assert record_offsets([34,97,10,98,34,44,99,13,10,100],44,mut a)==2; assert a[1]==9 }
+test "unmatched quote" { let a=Vec.filled<u32>(4,0); assert record_offsets([34,97],44,mut a)==-3 }

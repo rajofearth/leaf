@@ -1,0 +1,6 @@
+package org.leafreader;
+import java.io.*;import java.util.*;
+public class BiffEdgeTest{
+ static void check(boolean v,String message){if(!v)throw new AssertionError(message);System.out.println("PASS "+message);}
+ public static void main(String[] args)throws Exception{ArrayList<byte[]> segments=new ArrayList<>();segments.add(new byte[]{3,0,0,'a'});segments.add(new byte[]{1,'b',0,'c',0});check(new LegacyWorkbook.SegmentReader(segments).string().equals("abc"),"continued BIFF8 string switches compressed to UTF16");segments.clear();segments.add(new byte[]{3,0,0,'a'});boolean stopped=false;try{new LegacyWorkbook.SegmentReader(segments).string();}catch(EOFException expected){stopped=true;}check(stopped,"truncated shared string rejected");check(LegacyWorkbook.rk((123<<2)|2)==123,"RK integer decoding");check(LegacyWorkbook.rk((-250<<2)|3)==-2.5,"RK signed hundredths decoding");check(LegacyWorkbook.error(7).equals("#DIV/0!")&&LegacyWorkbook.error(42).equals("#N/A"),"cached spreadsheet error labels");try(LegacyWorkbook b=new LegacyWorkbook(new File(args[0]))){boolean canceled=false;try{b.find(1,"x",()->true);}catch(IOException expected){canceled=true;}check(canceled,"source scan cancellation");boolean invalid=false;try{b.page(0,1,256);}catch(IOException expected){invalid=true;}check(invalid,"invalid BIFF8 column rejected");}}
+}
