@@ -1,0 +1,32 @@
+from pathlib import Path
+import zipfile, csv
+out=Path(__file__).parent/'fixtures';out.mkdir(exist_ok=True)
+def archive(name,parts):
+    with zipfile.ZipFile(out/name,'w',compression=zipfile.ZIP_DEFLATED) as z:
+        for k,v in parts.items():z.writestr(k,v)
+w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+s='http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+rels='http://schemas.openxmlformats.org/package/2006/relationships'
+r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+paras=['<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Field report</w:t></w:r></w:p>']
+for i in range(5000):paras.append(f'<w:p><w:r><w:t>Record {i+1}: representative study note, observations and measurements. This document is synthetic.</w:t></w:r></w:p>')
+archive('large-report.docx',{'word/document.xml':f'<w:document xmlns:w="{w}"><w:body>{"".join(paras)}</w:body></w:document>'})
+rows=[]
+for i in range(1,10001):
+    cells=''.join(f'<c r="{chr(65+j)}{i}"><v>{i*20+j}</v></c>' for j in range(20))
+    if i==1:cells='<c r="A1" t="s"><v>0</v></c>'+cells[cells.index('</c>')+4:]
+    rows.append(f'<row r="{i}">{cells}</row>')
+archive('large-workbook.xlsx',{
+    'xl/workbook.xml':f'<workbook xmlns="{s}" xmlns:r="{r}"><sheets><sheet name="Measurements" sheetId="1" r:id="rId1"/><sheet name="Summary" sheetId="2" r:id="rId2"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':f'<Relationships xmlns="{rels}"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{s}"><sheetData>{"".join(rows)}</sheetData></worksheet>',
+    'xl/worksheets/sheet2.xml':f'<worksheet xmlns="{s}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Summary</t></is></c></row></sheetData></worksheet>',
+    'xl/sharedStrings.xml':f'<sst xmlns="{s}"><si><t>Header A</t></si></sst>'})
+archive('presentation.pptx',{'ppt/presentation.xml':'<p:presentation xmlns:p="urn:p"/>','ppt/slides/slide10.xml':'<p:sld xmlns:p="urn:p" xmlns:a="urn:a"><a:t>Last slide</a:t></p:sld>','ppt/slides/slide2.xml':'<p:sld xmlns:p="urn:p" xmlns:a="urn:a"><a:t>First slide</a:t></p:sld>'})
+archive('document.odt',{'content.xml':'<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text><text:h>Heading</text:h><text:p>Body content.</text:p></office:text></office:body></office:document-content>'})
+archive('sheet.ods',{'content.xml':'<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:spreadsheet><table:table table:name="One"><table:table-row><table:table-cell><text:p>Value</text:p></table:table-cell><table:table-cell table:number-columns-repeated="3"><text:p>Repeat</text:p></table:table-cell></table:table-row><table:table-row table:number-rows-repeated="200"><table:table-cell><text:p>Next</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>'})
+archive('bad-xxe.docx',{'word/document.xml':'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY remote SYSTEM "file:///etc/passwd">]><x>&remote;</x>'})
+with open(out/'large.csv','w',newline='',encoding='utf8') as f:
+    wr=csv.writer(f);wr.writerow(['Name','Notes','Result']);wr.writerow(['Quoted','line one\nline two','a"b'])
+    for i in range(100000):wr.writerow([f'Row {i}',f'Observation, {i}',i*17])
+for p in sorted(out.iterdir()):print(p.name,p.stat().st_size)
