@@ -21,6 +21,8 @@ java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafrea
 java -Xmx64m -cp build/model org.leafreader.ReaderInputTest
 java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/ReaderChromeModel.java tests/ReaderChromeModelTest.java
 java -Xmx64m -cp build/model org.leafreader.ReaderChromeModelTest
+java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/ReaderPalette.java tests/ReaderPaletteTest.java
+java -Xmx64m -cp build/model org.leafreader.ReaderPaletteTest
 java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/PdfViewport.java tests/PdfViewportTest.java
 java -Xmx64m -cp build/model org.leafreader.PdfViewportTest
 bash build-native.sh

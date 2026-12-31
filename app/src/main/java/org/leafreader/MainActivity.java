@@ -23,7 +23,8 @@ import java.util.concurrent.*;
 import org.json.*;
 
 public final class MainActivity extends Activity {
-    int BG,INK,MUTED,ACCENT,LINE,SURFACE,SOFT,PAPER;boolean dark;
+    int BG,INK,MUTED,ACCENT,LINE,SURFACE,SOFT,PAPER,ON_ACCENT;boolean dark;
+    ReaderPalette palette,pendingPalette;final ExecutorService themeWorker=Executors.newSingleThreadExecutor();final Handler themeHandler=new Handler(Looper.getMainLooper());boolean firstScreen,themeDestroyed;Uri startupUri;
     final ExecutorService worker=Executors.newSingleThreadExecutor(),searchWorker=Executors.newSingleThreadExecutor();
     volatile int serial,searchSerial,sheetRequest;LinearLayout root,toolbar,body,bottom,searchBar,readerChrome;FrameLayout readerFrame;TextView title,status,pageLabel,subtitle,searchCount;
     String filename,kind;Uri currentUri;boolean pdfBackendEnabled;long fileSize=-1;boolean chromeHidden;EditText searchInput;String query="";final ArrayList<Integer> searchHits=new ArrayList<>();int hitPosition=-1,totalHits;
@@ -34,28 +35,45 @@ public final class MainActivity extends Activity {
         try{android.content.pm.ApplicationInfo app=getPackageManager().getApplicationInfo(getPackageName(),android.content.pm.PackageManager.GET_META_DATA);pdfBackendEnabled=app.metaData!=null&&app.metaData.getBoolean("org.leafreader.PDFIUM_ENABLED",false);}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
         File[] stale=getCacheDir().listFiles();if(stale!=null)for(File f:stale)if(f.getName().startsWith("leaf-import-"))f.delete();
         Uri uri=saved==null?viewUri(getIntent()):saved.getString("uri")!=null?Uri.parse(saved.getString("uri")):null;
-        if(uri!=null)open(uri,false);else home();}
+        startupUri=uri;
+        if(SystemPalette.hasSystemColors())startScreen();
+        else{themeHandler.postDelayed(this::startScreen,220);refreshTheme();}
+    }
+    void startScreen(){if(firstScreen||themeDestroyed)return;firstScreen=true;if(startupUri!=null)open(startupUri,false);else home();}
+    void refreshTheme(){if(themeDestroyed)return;final boolean night=dark;
+        if(SystemPalette.hasSystemColors()){receivePalette(SystemPalette.system(this,night));return;}
+        themeWorker.execute(()->{Integer seed=SystemPalette.wallpaperSeed(getApplicationContext());ReaderPalette next=ReaderPalette.wallpaper(seed,night);
+            themeHandler.post(()->receivePalette(next));});
+    }
+    void receivePalette(ReaderPalette next){if(themeDestroyed)return;
+        if(!firstScreen){palette=next;applyPalette();startScreen();}
+        else if(!next.same(palette)){pendingPalette=next;if(currentUri==null)home();}else pendingPalette=null;
+    }
+    @Override protected void onResume(){super.onResume();if(firstScreen)refreshTheme();}
     void applyTheme(){dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
-        BG=dark?0xff171c1a:0xfff8faf5;SURFACE=dark?0xff242b27:0xffeef2eb;INK=dark?0xffe4e9e5:0xff1b211d;MUTED=dark?0xffa9b4ac:0xff5f6b63;ACCENT=dark?0xffa9d2ba:0xff35634f;LINE=dark?0xff37423b:0xffdce3da;SOFT=dark?0xff33483c:0xffd9eadf;PAPER=dark?0xff111614:0xffdfe5dd;
+        palette=SystemPalette.hasSystemColors()?SystemPalette.system(this,dark):ReaderPalette.wallpaper(null,dark);applyPalette();}
+    void applyPalette(){BG=palette.bg;SURFACE=palette.surface;INK=palette.ink;MUTED=palette.muted;ACCENT=palette.accent;LINE=palette.line;SOFT=palette.soft;PAPER=palette.paper;ON_ACCENT=palette.onAccent;
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);}
+    int rippleTone(){return (dark?0x35:0x18)<<24|(INK&0xffffff);}
     int readerBackdrop(){return PAPER;}int readerMuted(){return MUTED;}
     static Uri viewUri(Intent i){
         if(i==null||!Intent.ACTION_VIEW.equals(i.getAction())||i.getData()==null)return null;
         Uri u=i.getData();
         return ReaderInput.isLocalView(i.getAction(),u.getScheme())?u:null;
     }
-    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);Uri u=viewUri(i);if(u!=null)open(u,false);}
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);Uri u=viewUri(i);if(u!=null){if(!firstScreen){startupUri=u;startScreen();}else open(u,false);}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);if(currentUri!=null)b.putString("uri",currentUri.toString());b.putInt("page",pageIndex);}
     int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setFontFeatureSettings("kern");t.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));return t;}
     LinearLayout vertical(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
     LinearLayout horizontal(){LinearLayout h=new LinearLayout(this);h.setOrientation(LinearLayout.HORIZONTAL);h.setGravity(Gravity.CENTER_VERTICAL);return h;}
     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
-    android.graphics.drawable.Drawable ripple(int bg){return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x35ffffff:0x18385d52),shape(bg,10),null);}
-    TextView control(String label,boolean primary,Runnable click){TextView t=text(label,14,primary?(dark?0xff173126:Color.WHITE):ACCENT);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(12),0,dp(12),0);t.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x35ffffff:0x18385d52),shape(primary?ACCENT:0,24),shape(Color.WHITE,24)));t.setClickable(true);t.setFocusable(true);t.setOnClickListener(v->click.run());return t;}
-    ImageButton icon(String n,String desc,Runnable run){ImageButton b=new ImageButton(this);b.setImageDrawable(ReaderIcons.of(this,n,INK));b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);b.setPadding(dp(12),dp(12),dp(12),dp(12));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(dark?0x35ffffff:0x18385d52),shape(0,24),shape(Color.WHITE,24)));b.setContentDescription(desc);b.setTooltipText(desc);b.setFocusable(true);b.setOnClickListener(v->run.run());b.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));return b;}
+    android.graphics.drawable.Drawable ripple(int bg){return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(rippleTone()),shape(bg,10),null);}
+    TextView control(String label,boolean primary,Runnable click){TextView t=text(label,14,primary?ON_ACCENT:ACCENT);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(12),0,dp(12),0);t.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(rippleTone()),shape(primary?ACCENT:0,24),shape(Color.WHITE,24)));t.setClickable(true);t.setFocusable(true);t.setOnClickListener(v->click.run());return t;}
+    ImageButton icon(String n,String desc,Runnable run){ImageButton b=new ImageButton(this);b.setImageDrawable(ReaderIcons.of(this,n,INK));b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);b.setPadding(dp(12),dp(12),dp(12),dp(12));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(rippleTone()),shape(0,24),shape(Color.WHITE,24)));b.setContentDescription(desc);b.setTooltipText(desc);b.setFocusable(true);b.setOnClickListener(v->run.run());b.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));return b;}
     void line(LinearLayout p){View l=new View(this);l.setBackgroundColor(LINE);p.addView(l,new LinearLayout.LayoutParams(-1,dp(1)));}
     void shell(String name,boolean back){
+        if(pendingPalette!=null){palette=pendingPalette;pendingPalette=null;applyPalette();}
         root=vertical();root.setBackgroundColor(BG);setContentView(root);chromeHidden=false;readerFrame=null;readerChrome=null;pageLabel=null;
         toolbar=horizontal();toolbar.setPadding(dp(4),0,dp(4),0);toolbar.setBackgroundColor(BG);root.addView(toolbar,new LinearLayout.LayoutParams(-1,dp(64)));
         if(back)toolbar.addView(icon("back","Back to documents",this::home));
@@ -265,5 +283,5 @@ public final class MainActivity extends Activity {
     void jumpCell(){bottom.removeAllViews();EditText input=new EditText(this);input.setSingleLine();input.setHint("Cell e.g. AA250");input.setText(grid.column(colStart)+rowStart);input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);input.selectAll();bottom.addView(input,new LinearLayout.LayoutParams(0,-1,1));bottom.addView(control("Go",true,()->{String s=input.getText().toString().trim().toUpperCase(Locale.ROOT);int i=0,c=0;while(i<s.length()&&s.charAt(i)>='A'&&s.charAt(i)<='Z'&&c<=16384){c=c*26+s.charAt(i++)-'A'+1;}int row=DocumentEngine.integer(s.substring(i),0);if(c<1||c>16384||row<1||row>1048576){message("Enter a valid cell, e.g. B200.");return;}pendingRow=row;pendingCol=c-1;rowStart=((row-1)/DocumentEngine.PAGE_ROWS)*DocumentEngine.PAGE_ROWS+1;colStart=(c-1)/DocumentEngine.COLS*DocumentEngine.COLS;hideKeyboard(input);sheetControls();sheetLoad();}));input.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input,InputMethodManager.SHOW_IMPLICIT);}
     void share(){if(currentUri==null)return;Intent i=new Intent(Intent.ACTION_SEND);i.setType(getContentResolver().getType(currentUri)==null?"application/octet-stream":getContentResolver().getType(currentUri));i.putExtra(Intent.EXTRA_STREAM,currentUri);i.setClipData(ClipData.newRawUri(filename,currentUri));i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share document"));}
     @Override public void onBackPressed(){if(searchBar!=null&&searchBar.getVisibility()==View.VISIBLE)closeSearch();else if(currentUri!=null)home();else super.onBackPressed();}
-    @Override protected void onDestroy(){release();worker.shutdown();searchWorker.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){themeDestroyed=true;themeHandler.removeCallbacksAndMessages(null);themeWorker.shutdownNow();release();worker.shutdown();searchWorker.shutdown();super.onDestroy();}
 }
