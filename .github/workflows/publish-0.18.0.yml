@@ -1,0 +1,43 @@
+name: Publish exact handset-tested Leaf 0.18.0
+on:
+  push:
+    branches: [qa/reader-material3-release]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: 584ae9034c7c55b3bab92da5ff520c6fe71d979f
+      RUN_ID: '52978916626'
+      EXPECTED_APK: '6a5cfefa6a715fb4bab686bd9991397339dcd9c8940e4f7b12072e81cc186adc'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify signed source run and publish its exact APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_APK" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID --jq '.head_sha')" == "$SOURCE" ]]
+          [[ "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID --jq '.conclusion')" == success ]]
+          [[ "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID --jq '.head_branch')" == qa/reader-material3-production ]]
+          gh run download "$RUN_ID" --name "leaf-pdfium-unpublished-candidate-$SOURCE" --dir exact
+          (cd exact && sha256sum -c SHA256SUMS.txt)
+          apk=exact/Leaf-0.18.0-arm64-v8a.apk
+          [[ "$(sha256sum "$apk" | awk '{print $1}')" == "$EXPECTED_APK" ]]
+          grep -Fx 'Signer #1 certificate SHA-256 digest: d78cb7dc4f3f0450fd46e8f7af462017a3be7a2efad488f305429d32fb125bae' exact/APK-SIGNATURE.txt
+          grep -F "package: name='org.leafreader.office' versionCode='180004' versionName='0.18.0'" exact/APK-BADGING.txt
+          ! grep -q '^uses-permission:' exact/APK-PERMISSIONS.txt
+          if gh release view v0.18.0 >/dev/null 2>&1;then echo 'Existing release: refusing to replace';exit 1;fi
+          if gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v0.18.0 >/dev/null 2>&1;then echo 'Existing tag: refusing to replace';exit 1;fi
+          gh release create v0.18.0 --target "$SOURCE" --title 'Leaf 0.18.0' --notes-file docs/LEAF-0.18.0-RELEASE.md exact/*
+          [[ "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v0.18.0 --jq '.object.sha')" == "$SOURCE" ]]
+          mkdir downloaded
+          gh release download v0.18.0 --pattern 'Leaf-0.18.0-arm64-v8a.apk' --dir downloaded
+          [[ "$(sha256sum downloaded/Leaf-0.18.0-arm64-v8a.apk | awk '{print $1}')" == "$EXPECTED_APK" ]]
+          gh release view v0.18.0 --json url,tagName,isDraft,isPrerelease,assets
