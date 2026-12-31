@@ -29,4 +29,13 @@ archive('bad-xxe.docx',{'word/document.xml':'<?xml version="1.0"?><!DOCTYPE x [<
 with open(out/'large.csv','w',newline='',encoding='utf8') as f:
     wr=csv.writer(f);wr.writerow(['Name','Notes','Result']);wr.writerow(['Quoted','line one\nline two','a"b'])
     for i in range(100000):wr.writerow([f'Row {i}',f'Observation, {i}',i*17])
+
+# Rich strings, display-formatted numeric values and cached formulas; no formulas executed.
+archive('xlsx-search.xlsx',{
+    'xl/workbook.xml':f'<workbook xmlns="{s}" xmlns:r="{r}"><sheets><sheet name="Search" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':f'<Relationships xmlns="{rels}"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/styles.xml':f'<styleSheet xmlns="{s}"><cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="3"/><xf numFmtId="17"/><xf numFmtId="10"/></cellXfs></styleSheet>',
+    'xl/sharedStrings.xml':f'<sst xmlns="{s}"><si><r><t>東京</t></r><r><t>都</t></r><rPh sb="0" eb="3"><t>とうきょう</t></rPh></si></sst>',
+    'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{s}"><sheetData><row r="1"><c r="A1" s="1"><v>1180</v></c><c r="B1" s="2"><v>44256</v></c><c r="C1" s="3"><v>0.1234</v></c><c r="D1" t="s"><v>0</v></c><c r="E1" t="inlineStr"><is><r><t>京都</t></r><r><t>府</t></r><rPh sb="0" eb="3"><t>きょうと</t></rPh></is></c><c r="F1" t="b"><v>1</v></c><c r="G1" t="str"><f>"cached string"</f><v>cached string</v></c><c r="H1" t="inlineStr"><is><t>1,180</t></is></c><c r="I1" t="e"><f>1/0</f><v>#DIV/0!</v></c><c r="J1" s="1"><f>590*2</f><v>1180</v></c></row></sheetData></worksheet>'})
+
 for p in sorted(out.iterdir()):print(p.name,p.stat().st_size)

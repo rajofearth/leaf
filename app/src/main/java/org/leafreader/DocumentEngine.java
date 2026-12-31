@@ -128,10 +128,10 @@ public final class DocumentEngine {
                     }});
                     xml(zip,"xl/workbook.xml",new DefaultHandler(){public void startElement(String u,String l,String q,Attributes a){if(l.equals("sheet")&&sheets.size()<256){String target=rel.get(at(a,"id"));if(target!=null)sheets.add(new Sheet(at(a,"name"),target,!at(a,"state").isEmpty()&&!at(a,"state").equals("visible")));}}});
                     styles=SheetStyles.read(zip);xml(zip,"xl/workbook.xml",new DefaultHandler(){public void startElement(String u,String l,String q,Attributes a){if(l.equals("workbookPr"))styles.date1904=at(a,"date1904").equals("1");}});if(zip.getEntry("xl/sharedStrings.xml")!=null)xml(zip,"xl/sharedStrings.xml",new DefaultHandler(){
-                        StringBuilder b=new StringBuilder();boolean t;int chars;
-                        public void startElement(String u,String l,String q,Attributes a){if(l.equals("si"))b.setLength(0);if(l.equals("t"))t=true;}
+                        StringBuilder b=new StringBuilder();boolean t;int chars,phonetic;
+                        public void startElement(String u,String l,String q,Attributes a){if(l.equals("si")){b.setLength(0);phonetic=0;}if(l.equals("rPh"))phonetic++;if(l.equals("t"))t=phonetic==0;}
                         public void characters(char[] c,int s,int n){if(t)appendBounded(b,c,s,n);}
-                        public void endElement(String u,String l,String q)throws SAXException{if(l.equals("t"))t=false;if(l.equals("si")){chars+=b.length();if(strings.size()>=250000||chars>8_000_000)throw new SAXException("Shared strings exceed memory budget.");strings.add(b.toString());}}
+                        public void endElement(String u,String l,String q)throws SAXException{if(l.equals("t"))t=false;if(l.equals("rPh")&&phonetic>0)phonetic--;if(l.equals("si")){chars+=b.length();if(strings.size()>=250000||chars>8_000_000)throw new SAXException("Shared strings exceed memory budget.");strings.add(b.toString());}}
                     });
                 }else{
                     ods=new OdsReader(zip);sheets.addAll(ods.sheets);styles=ods.styles;
@@ -147,35 +147,78 @@ public final class DocumentEngine {
             final SheetPage result=new SheetPage(start,firstCol);
             if(kind.equals("xlsx")){
                 result.styles=styles;SheetLayout m=layouts.get(sheet);if(m==null){m=SheetLayout.read(zip,sheets.get(sheet).path,styles);layouts.put(sheet,m);while(layouts.size()>2)layouts.remove(layouts.keySet().iterator().next());}result.layout=m;final SheetLayout layout=m;
-                xml(zip,sheets.get(sheet).path,new DefaultHandler(){
-                    int row=0,col=-1,style;String type="";boolean capture;StringBuilder b=new StringBuilder();
-                    public void startElement(String u,String l,String q,Attributes a)throws SAXException{
-                        if(l.equals("row")){row=integer(at(a,"r"),row+1);col=-1;if(row>=start+PAGE_ROWS){result.more=true;throw new Done();}if(row>=start)result.rows=Math.max(result.rows,row-start+1);}
-                        if(l.equals("c")){String ref=at(a,"r");int c=0,k=0;while(k<ref.length()&&ref.charAt(k)>='A'&&ref.charAt(k)<='Z'){c=c*26+ref.charAt(k++)-'A'+1;if(c>16384)break;}col=k==0?col+1:c-1;type=at(a,"t");style=integer(at(a,"s"),0);b.setLength(0);}
-                        if(l.equals("v")||l.equals("t"))capture=row>=start||row<=layout.freezeRows;
+                xml(zip,sheets.get(sheet).path,new XlsxCells(){
+                    @Override void beginRow(int row)throws SAXException{
+                        if(row>=start+PAGE_ROWS){result.more=true;throw new Done();}
+                        if(row>=start)result.rows=Math.max(result.rows,row-start+1);
                     }
-                    public void characters(char[]c,int s,int n){if(capture&&b.length()<4096)b.append(c,s,Math.min(n,4096-b.length()));}
-                    public void endElement(String u,String l,String q){if(l.equals("v")||l.equals("t"))capture=false;if(l.equals("c")&&(row>=start||row<=layout.freezeRows)){
-                        String v=b.toString();if(type.equals("s")){int i=integer(v,-1);v=i>=0&&i<strings.size()?strings.get(i):"";}else if(type.equals("b"))v=v.equals("1")?"TRUE":"FALSE";
-                        short st=(short)Math.max(0,Math.min(4095,style));byte ty=(byte)(type.equals("b")?2:type.equals("s")||type.equals("str")||type.equals("inlineStr")?1:type.equals("e")?3:0);
+                    @Override boolean interested(int row){return row>=start||row<=layout.freezeRows;}
+                    @Override void cell(int row,int col,String v,short st,byte ty){
                         if(row>=start&&row<start+PAGE_ROWS&&col>=firstCol&&col<firstCol+COLS){result.set(row,col,v);result.cellStyles[row-start][col-firstCol]=st;result.cellTypes[row-start][col-firstCol]=ty;}else if(row>=start&&col>=firstCol+COLS)result.moreColumns=true;
                         if((row<=layout.freezeRows&&(col<layout.freezeCols||col>=firstCol&&col<firstCol+COLS))||(col<layout.freezeCols&&row>=start&&row<start+PAGE_ROWS))result.putFrozen(row,col,v,st,ty);
-                    }}
+                    }
                 });
             }else return ods.page(sheet,start,firstCol);
             return result;
         }
         public CellResults find(int sheet,String text,java.util.function.BooleanSupplier cancel)throws Exception{
+            if(sheet<0||sheet>=sheets.size())throw new IOException("Invalid sheet.");
+            if(text==null||text.isEmpty())return new CellResults();
             if(ods!=null)return ods.find(sheet,text,cancel);
             CellResults result=new CellResults();String needle=text.toLowerCase(Locale.ROOT);
-            xml(zip,sheets.get(sheet).path,new DefaultHandler(){
-                int row=0,col=-1;String type="";boolean capture;StringBuilder b=new StringBuilder();
-                public void startElement(String u,String l,String q,Attributes a)throws SAXException{if(l.equals("row")){if(cancel.getAsBoolean())throw new SAXException("Canceled");row=integer(at(a,"r"),row+1);col=-1;}
-                    if(l.equals("c")){String ref=at(a,"r");int c=0,k=0;while(k<ref.length()&&ref.charAt(k)>='A'&&ref.charAt(k)<='Z'){c=c*26+ref.charAt(k++)-'A'+1;if(c>16384)break;}col=k==0?col+1:c-1;type=at(a,"t");b.setLength(0);}
-                    if(l.equals("v")||l.equals("t"))capture=true;}
-                public void characters(char[]c,int s,int n){if(capture&&b.length()<4096)b.append(c,s,Math.min(n,4096-b.length()));}
-                public void endElement(String u,String l,String q){if(l.equals("v")||l.equals("t"))capture=false;if(l.equals("c")){String v=b.toString();if(type.equals("s")){int i=integer(v,-1);v=i>=0&&i<strings.size()?strings.get(i):"";}else if(type.equals("b"))v=v.equals("1")?"TRUE":"FALSE";if(v.toLowerCase(Locale.ROOT).contains(needle))result.add(row,col);}}
+            xml(zip,sheets.get(sheet).path,new XlsxCells(){
+                @Override void beginRow(int row)throws SAXException{if(cancel.getAsBoolean())throw new SAXException("Canceled");}
+                @Override void cell(int row,int col,String raw,short style,byte type)throws SAXException{
+                    if((col&255)==0&&cancel.getAsBoolean())throw new SAXException("Canceled");
+                    // Raw values remain searchable; also search the exact formatted value shown by the grid.
+                    // One hit per cell, even when both raw and formatted representations match.
+                    if(raw.isEmpty())return;
+                    if(raw.toLowerCase(Locale.ROOT).contains(needle)){result.add(row,col);return;}
+                    if(type==0){
+                        String display=styles.formatted(raw,styles.style(style));
+                        if(!raw.equals(display)&&display.toLowerCase(Locale.ROOT).contains(needle))result.add(row,col);
+                    }
+                }
             });return result;
+        }
+        /** A shared streaming decoder keeps the visible and searchable cached cells in sync.
+         * rPh denotes phonetic hints, not visible cell text. Formula source is never executed or searched.
+         * The 4096-character inline/cached-text bound applies to both operations. */
+        private abstract class XlsxCells extends DefaultHandler{
+            int row=0,col=-1,style,phonetic;String type="";boolean capture,inCell;int inlineDepth;
+            final StringBuilder b=new StringBuilder();
+            void beginRow(int row)throws SAXException{}
+            boolean interested(int row){return true;}
+            abstract void cell(int row,int col,String value,short style,byte type)throws SAXException;
+            @Override public void startElement(String u,String l,String q,Attributes a)throws SAXException{
+                if(l.equals("row")){row=integer(at(a,"r"),row+1);col=-1;beginRow(row);}
+                if(l.equals("c")){
+                    String ref=at(a,"r");int c=0,k=0;
+                    while(k<ref.length()&&ref.charAt(k)>='A'&&ref.charAt(k)<='Z'){c=c*26+ref.charAt(k++)-'A'+1;if(c>16384)break;}
+                    col=k==0?col+1:c-1;type=at(a,"t");style=integer(at(a,"s"),0);
+                    inCell=true;capture=false;phonetic=0;inlineDepth=0;b.setLength(0);
+                }
+                if(!inCell||!interested(row))return;
+                if(l.equals("rPh"))phonetic++;
+                if(l.equals("is"))inlineDepth++;
+                if(l.equals("v")||l.equals("t"))capture=phonetic==0&&(l.equals("v")||inlineDepth>0);
+            }
+            @Override public void characters(char[]c,int s,int n){if(capture&&b.length()<4096)b.append(c,s,Math.min(n,4096-b.length()));}
+            @Override public void endElement(String u,String l,String q)throws SAXException{
+                if(l.equals("v")||l.equals("t"))capture=false;
+                if(l.equals("rPh")&&phonetic>0)phonetic--;
+                if(l.equals("is")&&inlineDepth>0)inlineDepth--;
+                if(l.equals("c")&&inCell){
+                    inCell=false;capture=false;
+                    if(!interested(row)||row<1||row>1048576||col<0||col>=16384)return;
+                    String v=b.toString();
+                    if(type.equals("s")){int i=integer(v,-1);v=i>=0&&i<strings.size()?strings.get(i):"";}
+                    else if(type.equals("b"))v=v.equals("1")?"TRUE":"FALSE";
+                    short st=(short)Math.max(0,Math.min(4095,style));
+                    byte ty=(byte)(type.equals("b")?2:type.equals("s")||type.equals("str")||type.equals("inlineStr")||type.equals("d")?1:type.equals("e")?3:0);
+                    cell(row,col,v,st,ty);
+                }
+            }
         }
         public void close()throws IOException{zip.close();}
     }
