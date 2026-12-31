@@ -11,6 +11,8 @@ trap 'rm -rf "$BLOOD_CACHE_DIR"' EXIT
 mkdir -p build/pdf-classes build/pdf-dex dist/pdfium-qa
 bash experiments/pdfium/fetch.sh android "$PDFIUM"
 bash scripts/test-office.sh
+java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/BoundedInputCopy.java tests/BoundedInputCopyTest.java
+java -Xmx64m -cp build/model org.leafreader.BoundedInputCopyTest
 java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/PdfViewport.java tests/PdfViewportTest.java
 java -Xmx64m -cp build/model org.leafreader.PdfViewportTest
 bash build-native.sh
@@ -37,12 +39,12 @@ with zipfile.ZipFile('build/pdf-base.apk') as src,zipfile.ZipFile('build/pdf-una
     for n in ('libleafcsv.so','libleafcsv_core.so','libleafpdf.so'):out.write('build/'+n,'lib/arm64-v8a/'+n,compress_type=zipfile.ZIP_STORED)
     out.write(sys.argv[1]+'/lib/libpdfium.so','lib/arm64-v8a/libpdfium.so',compress_type=zipfile.ZIP_STORED)
 PY
-apk="dist/pdfium-qa/Leaf-0.18.0-pdfiumqa.1-arm64-v8a-unsigned.apk"
+apk="dist/pdfium-qa/Leaf-0.18.0-pdfiumqa.2-arm64-v8a-unsigned.apk"
 "$BUILD_TOOLS/zipalign" -f -p 4 build/pdf-unaligned.apk "$apk"
 "$BUILD_TOOLS/zipalign" -c -p 4 "$apk"
 "$BUILD_TOOLS/aapt2" dump badging "$apk" > dist/pdfium-qa/APK-BADGING.txt
 "$BUILD_TOOLS/aapt2" dump permissions "$apk" > dist/pdfium-qa/APK-PERMISSIONS.txt
-grep -q "package: name='org.leafreader.pdfcandidate'" dist/pdfium-qa/APK-BADGING.txt
+grep -q "package: name='org.leafreader.pdfcandidatefd'" dist/pdfium-qa/APK-BADGING.txt
 grep -q "native-code: 'arm64-v8a'" dist/pdfium-qa/APK-BADGING.txt
 ! grep -q '^uses-permission:' dist/pdfium-qa/APK-PERMISSIONS.txt
 python3 - "$apk" "$PDFIUM" <<'PY'

@@ -13,11 +13,7 @@ static void ioerror(JNIEnv *e,const char *message){
 JNIEXPORT void JNICALL Java_org_leafreader_Pdfium_nInit(JNIEnv *e,jclass c){
     (void)e;(void)c;leaf_pdf_init();
 }
-JNIEXPORT jlong JNICALL Java_org_leafreader_Pdfium_nOpen(JNIEnv *e,jclass c,jstring path){
-    (void)c;if(!path)return 0;
-    const char *p=(*e)->GetStringUTFChars(e,path,NULL);if(!p)return 0;
-    unsigned long error=0;leaf_pdf *doc=leaf_pdf_open(p,&error);
-    (*e)->ReleaseStringUTFChars(e,path,p);
+static jlong open_result(JNIEnv *e,leaf_pdf *doc,unsigned long error){
     if(!doc){
         if(error==FPDF_ERR_PASSWORD)ioerror(e,"Password-protected PDF. This preview does not support unlocking.");
         else if(error==FPDF_ERR_PAGE)ioerror(e,"PDF page count or format is outside preview limits.");
@@ -25,6 +21,17 @@ JNIEXPORT jlong JNICALL Java_org_leafreader_Pdfium_nOpen(JNIEnv *e,jclass c,jstr
         return 0;
     }
     return (jlong)(intptr_t)doc;
+}
+JNIEXPORT jlong JNICALL Java_org_leafreader_Pdfium_nOpen(JNIEnv *e,jclass c,jstring path){
+    (void)c;if(!path)return 0;
+    const char *p=(*e)->GetStringUTFChars(e,path,NULL);if(!p)return 0;
+    unsigned long error=0;leaf_pdf *doc=leaf_pdf_open(p,&error);
+    (*e)->ReleaseStringUTFChars(e,path,p);
+    return open_result(e,doc,error);
+}
+JNIEXPORT jlong JNICALL Java_org_leafreader_Pdfium_nOpenFd(JNIEnv *e,jclass c,jint fd){
+    (void)c;unsigned long error=0;leaf_pdf *doc=leaf_pdf_open_fd(fd,&error);
+    return open_result(e,doc,error);
 }
 JNIEXPORT void JNICALL Java_org_leafreader_Pdfium_nClose(JNIEnv *e,jclass c,jlong d){
     (void)e;(void)c;leaf_pdf_close(docptr(d));

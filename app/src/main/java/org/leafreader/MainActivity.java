@@ -62,7 +62,7 @@ public final class MainActivity extends Activity {
     }
     void message(String s){status.setVisibility(s.isEmpty()?View.GONE:View.VISIBLE);status.setText(s);}
     void subtitle(String s){subtitle.setText(s);}
-    boolean pdfEnabled(){return "org.leafreader.pdfcandidate".equals(getPackageName());}
+    boolean pdfEnabled(){return "org.leafreader.pdfcandidatefd".equals(getPackageName());}
     void pick(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");ArrayList<String> mimeTypes=new ArrayList<>(Arrays.asList("application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/vnd.oasis.opendocument.text","application/vnd.oasis.opendocument.spreadsheet","application/vnd.oasis.opendocument.presentation","text/csv","text/tab-separated-values","application/octet-stream"));if(pdfEnabled())mimeTypes.add("application/pdf");i.putExtra(Intent.EXTRA_MIME_TYPES,mimeTypes.toArray(new String[0]));i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,11);}
     @Override protected void onActivityResult(int request,int result,Intent i){super.onActivityResult(request,result,i);if(result!=RESULT_OK||i==null||i.getData()==null)return;
         if(request==11){boolean saved=false;try{getContentResolver().takePersistableUriPermission(i.getData(),i.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);saved=true;}catch(SecurityException ignored){}open(i.getData(),saved);}
@@ -92,6 +92,14 @@ public final class MainActivity extends Activity {
         worker.execute(()->{if(token!=serial)return;Info inf=info(uri);String n=inf.name;
             try{
                 String mime=getContentResolver().getType(uri);
+                if(pdfEnabled()){
+                    Pdfium.Document opened=tryGrantedPdf(uri);
+                    if(opened!=null){
+                        pdf=opened;
+                        runOnUiThread(()->{if(token==serial){bind(inf,"pdf",retain,uri);showPdf(opened);}});
+                        return;
+                    }
+                }
                 File file=source(uri);
                 if(pdfEnabled()&&Pdfium.isPdf(file)){Pdfium.Document opened=new Pdfium.Document(file);pdf=opened;
                     runOnUiThread(()->{if(token==serial){bind(inf,"pdf",retain,uri);showPdf(opened);}});return;}
@@ -108,10 +116,26 @@ public final class MainActivity extends Activity {
         });
     }
     void bind(Info n,String k,boolean retain,Uri uri){filename=n.name;fileSize=n.size;kind=k;title.setText(filename);subtitle(k.toUpperCase(Locale.ROOT)+" · "+size(fileSize));if(retain)remember(uri,n);}
+    // The provider grants the descriptor, not its filesystem path. PDFium
+    // duplicates it and uses positioned reads. Closing this Parcelable FD
+    // immediately is safe; the native document owns its duplicate until close.
+    // Non-seekable providers or non-PDF headers follow the existing bounded import.
+    Pdfium.Document tryGrantedPdf(Uri uri)throws IOException{
+        ParcelFileDescriptor fd;
+        try{fd=getContentResolver().openFileDescriptor(uri,"r");}
+        catch(Exception e){return null;}
+        if(fd==null)return null;
+        try{
+            boolean isPdf;
+            try{isPdf=Pdfium.isPdf(fd.getFileDescriptor());}
+            catch(Exception e){return null;}
+            return isPdf?new Pdfium.Document(fd.getFd()):null;
+        }finally{try{fd.close();}catch(IOException ignored){}}
+    }
     File source(Uri uri)throws Exception{
         try{ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(uri,"r");if(fd!=null){try{Os.lseek(fd.getFileDescriptor(),0,OsConstants.SEEK_SET);File f=new File("/proc/self/fd/"+fd.getFd());try(InputStream in=new FileInputStream(f)){in.read();}sourceFd=fd;return f;}catch(Exception e){fd.close();}}}catch(Exception ignored){}return importFile(uri);}
     File importFile(Uri u)throws IOException{if(temp!=null)temp.delete();temp=copyTemp(u,"leaf-import-");return temp;}
-    File copyTemp(Uri u,String prefix)throws IOException{File f=File.createTempFile(prefix,".bin",getCacheDir());boolean ok=false;try(InputStream in=getContentResolver().openInputStream(u);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException("Unable to read this file.");byte[] b=new byte[65536];long total=0;int n;while((n=in.read(b))>=0){if((total+=n)>DocumentEngine.MAX_COPY)throw new IOException("Non-seekable file exceeds 256 MiB temporary copy limit.");out.write(b,0,n);}ok=true;return f;}finally{if(!ok)f.delete();}}
+    File copyTemp(Uri u,String prefix)throws IOException{File f=File.createTempFile(prefix,".bin",getCacheDir());boolean ok=false;try(InputStream in=getContentResolver().openInputStream(u);OutputStream out=new FileOutputStream(f)){if(in==null)throw new IOException("Unable to read this file.");BoundedInputCopy.copy(in,out,DocumentEngine.MAX_COPY);ok=true;return f;}finally{if(!ok)f.delete();}}
     void showError(String e){body.removeAllViews();LinearLayout box=vertical();box.setPadding(dp(24),dp(32),dp(24),dp(20));TextView t=text("Unable to view file",23,INK);t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);box.addView(t);TextView detail=text(e,15,MUTED);detail.setPadding(0,dp(12),0,dp(24));box.addView(detail);box.addView(control("Open another file",true,this::pick));body.addView(box);}
     void pagePosition(int page){pageIndex=Math.max(0,Math.min(pageCount-1,page));if(pageLabel!=null)pageLabel.setText((pageIndex+1)+" / "+pageCount);}
     void toggleReaderChrome(){if((wordPager==null&&pdfPager==null)||searchBar.getVisibility()==View.VISIBLE)return;chromeHidden=!chromeHidden;toolbar.setVisibility(chromeHidden?View.GONE:View.VISIBLE);bottom.setVisibility(chromeHidden?View.GONE:View.VISIBLE);}
