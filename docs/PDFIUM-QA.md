@@ -113,7 +113,7 @@ size, APK badging and the separate notice archive.
   establish installed footprint under 10 MB; Android ART compilation, OS metadata,
   application data and caches add to the APK size.
 
-Physical Android hardware and device emulator were unavailable for this pass.
+Physical Android handset was subsequently tested (see results below).
 Before promotion: install the distinct candidate only; verify Settings -> App info
 -> Storage app size/data/cache before and after opening the NASA PDF, repeated
 zoom/scroll/page jumps, sparse query matches, absent query, corrupted/encrypted
@@ -123,3 +123,15 @@ test text search navigation and lifecycle/reopen while a search is running.
 No production signature, tag, release or app overwrite until device results and
 the installed-size target are verified. If installed size exceeds 10 MB, optimize
 the native build/packaging without dropping license notices or Office fidelity.
+
+## Physical Android QA results
+
+Actual OPPO A16e CPH2421, Android 11, arm64-v8a, 720 × 1600. The exact disposable-signed QA APK above was installed independently. The NASA fixture was SHA-256 verified and opened through the normal ACTION_VIEW content-URI path using a separate permission-free, fixture-only provider with a scoped read grant. The helper was removed after the test; this was not a synthetic rendering harness.
+
+- Cold Activity launch: 2.137 s (not a time-to-first-render benchmark). The cover and table-of-contents rendered correctly, 356 pages recognized.
+- `configuration management`: **69 hits on 45 pages**, matching the host count; next-match navigation moved page 4 to page 6. Unique absent query returned “No text-layer matches. Scanned images require OCR.”
+- Vertical scrolling advanced from page 6 to page 7 with successive pages visible. Pinch zoom was not verified; a double-tap did not visibly enlarge the page. The fit control returned to page-fit position.
+- Post-search process snapshot: 60,624 KiB PSS, 140,882 KiB RSS and 5,798 KiB swap PSS. After scrolling: 75,611 KiB PSS, 154,283 KiB RSS and 8,009 KiB swap PSS. These are point-in-time samples, not peaks or controlled competitor measurements.
+- Android Settings before opening: 10.0 MB app/total, zero data/cache. Installed code directory `du`: 9,779 KiB (10,013,696 decimal bytes, excluding inaccessible ART/OAT), therefore already above a strict 10,000,000-byte limit.
+- While the document was open: **14.2 MB total**, 10.0 MB app, 4 KB data, 4.1 MB cache. On normal document close: **10.1 MB total**, 10.0 MB app, 4 KB data, 132 KB cache. The temporary input copy was removed on close, but full-document staging causes storage to scale with the open PDF.
+- Result: PDF render/search/scroll PASS; strict installed and in-use storage budget FAIL; pinch, long-document Android stress, corrupt/encrypted Android UI and full Office regression pending. Do not promote to production. The next candidate must avoid staging seekable content, provide a bounded fallback for non-seekable content, and reduce the native+Office installed footprint with full notices retained.
