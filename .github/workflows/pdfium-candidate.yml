@@ -1,0 +1,36 @@
+name: Leaf PDFium production-format candidate (not published)
+on:
+  push:
+    branches: [qa/pdfium-production]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/qa/pdfium-production'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: python3 -m pip install --no-deps --require-hashes --only-binary=:all: --target toolchain/zopfli -r requirements-pdfium-qa.txt
+      - run: bash scripts/test-pdfium-fd.sh
+      - run: bash scripts/fetch-toolchain.sh
+      - name: Build candidate, run host model and native packaging gates
+        run: PYTHONPATH="$PWD/toolchain/zopfli" LEAF_PDF_PRODUCTION=1 LEAF_RECOMPRESS_APK=1 bash scripts/build-pdfium-qa.sh
+      - name: Sign and verify against the stable public certificate
+        env:
+          LEAF_RELEASE_KEY_B64: ${{ secrets.LEAF_RELEASE_KEY_B64 }}
+          LEAF_RELEASE_PASSWORD: ${{ secrets.LEAF_RELEASE_PASSWORD }}
+        run: bash scripts/sign-pdfium-candidate.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: leaf-pdfium-unpublished-candidate-${{ github.sha }}
+          path: dist/pdfium-candidate/*
+          if-no-files-found: error
+          retention-days: 14

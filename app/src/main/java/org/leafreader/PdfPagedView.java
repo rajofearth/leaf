@@ -22,15 +22,17 @@ final class PdfPagedView extends View {
     private final ScaleGestureDetector pinch;
     private float zoom=1,base=1,x;
     private double y;
-    private volatile boolean disposed;
+    private volatile boolean disposed;private boolean multiTouch;
     PdfPagedView(MainActivity a,Pdfium.Document d){
         super(a);owner=a;document=d;prefix=new double[d.ratios.length+1];
         for(int i=0;i<d.ratios.length;i++)prefix[i+1]=prefix[i]+d.ratios[i]+.018;
         fling=new OverScroller(a);
         setContentDescription("PDF document. Swipe to scroll, pinch to zoom, double tap to fit width.");
         pinch=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+            @Override public boolean onScaleBegin(ScaleGestureDetector s){fling.forceFinished(true);return true;}
             @Override public boolean onScale(ScaleGestureDetector s){zoomAt(s.getScaleFactor(),s.getFocusX(),s.getFocusY());return true;}
         });
+        pinch.setQuickScaleEnabled(false);
         gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent e){fling.forceFinished(true);return true;}
             @Override public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){
@@ -55,16 +57,31 @@ final class PdfPagedView extends View {
     }
     void go(int page){int i=Math.max(0,Math.min(document.ratios.length-1,page));fling.forceFinished(true);y=prefix[i]*width();changed();}
     void zoomAt(float scale,float focusX,float focusY){
-        float old=width(),oldLeft=left();
-        zoom=Math.max(.45f,Math.min(5f,zoom*scale));float ratio=width()/old;
-        y=(y+focusY)*ratio-focusY;x=(focusX-oldLeft)*ratio-focusX;changed();
+        PdfViewport.Zoom next=PdfViewport.zoom(base,zoom,left(),y,scale,focusX,focusY);
+        if(next==null)return;
+        fling.forceFinished(true);zoom=next.factor;x=next.x;y=next.y;changed();
     }
+    void zoomCenter(float scale){zoomAt(scale,getWidth()*.5f,getHeight()*.5f);}
     void fitWidth(){int page=locate(y/width());zoom=1;x=0;go(page);}
     @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
         float old=width();base=Math.max(1,w-owner.dp(10));
         if(oldW>0)y*=width()/old;changed();
     }
-    @Override public boolean onTouchEvent(MotionEvent e){pinch.onTouchEvent(e);if(!pinch.isInProgress())gestures.onTouchEvent(e);return true;}
+    @Override public boolean onTouchEvent(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN)multiTouch=false;
+        if(!multiTouch&&e.getPointerCount()>1){
+            multiTouch=true;fling.forceFinished(true);
+            MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
+            gestures.onTouchEvent(cancel);cancel.recycle();
+        }
+        pinch.onTouchEvent(e);
+        if(!multiTouch)gestures.onTouchEvent(e);
+        // Suppress the entire remainder of a pinch, including its last pointer
+        // up, so no phantom tap, chrome toggle or fling can follow a pinch.
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)multiTouch=false;
+        return true;
+    }
     @Override public void computeScroll(){if(fling.computeScrollOffset()){x=fling.getCurrX();y=fling.getCurrY();changed();postInvalidateOnAnimation();}}
     void request(String key,int page,int pw,int ph,int tx,int ty,int tw,int th){
         if(disposed||failed.contains(key)||pending.size()>=PEN||!pending.add(key))return;

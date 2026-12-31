@@ -18,6 +18,14 @@ public final class PdfViewportTest{
         System.out.println(vw+"x"+vh+" zoom-width "+sw+" visible raster bytes "+bytes);
     }
     public static void main(String[]args){
+        PdfViewport.Zoom z=PdfViewport.zoom(704,1,8,100,2.5f,360,700);
+        check(z!=null&&Math.abs(z.factor-2.5)<.001);check(Math.abs(z.x-520)<.001);check(Math.abs(z.y-1300)<.001);
+        PdfViewport.Zoom back=PdfViewport.zoom(704,z.factor,-z.x,z.y,1/z.factor,360,700);
+        check(back!=null&&Math.abs(back.factor-1)<.001);check(Math.abs(back.x+8)<.001);check(Math.abs(back.y-100)<.001);
+        check(PdfViewport.zoom(704,1,8,0,Float.NaN,360,700)==null);
+        check(PdfViewport.zoom(704,1,8,0,0,360,700)==null);
+        check(PdfViewport.zoom(704,1,8,0,1000,360,700).factor==5);
+        check(PdfViewport.zoom(704,1,8,0,.0001f,360,700).factor==.45f);
         float[] ratios={1.29f,1.29f,1.29f,1.29f,1.29f};
         run(720,1600,704,8,100,0,2,ratios);
         run(1080,2400,1060,10,100,0,2,ratios);

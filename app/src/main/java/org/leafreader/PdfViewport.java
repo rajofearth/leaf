@@ -6,6 +6,17 @@ import java.util.*;
 final class PdfViewport {
     static final int TILE=256,CACHE_BYTES=6*1024*1024;
     static final long VISIBLE_BUDGET=CACHE_BYTES-2L*TILE*TILE*4;
+    static final class Zoom{
+        final float factor,x;final double y;
+        Zoom(float factor,float x,double y){this.factor=factor;this.x=x;this.y=y;}
+    }
+    static Zoom zoom(float base,float current,float oldLeft,double scrollY,float scale,float focusX,float focusY){
+        if(!Float.isFinite(base)||base<=0||!Float.isFinite(current)||current<=0||
+           !Float.isFinite(oldLeft)||!Double.isFinite(scrollY)||!Float.isFinite(scale)||
+           scale<=0||!Float.isFinite(focusX)||!Float.isFinite(focusY))return null;
+        float factor=Math.max(.45f,Math.min(5f,current*scale)),ratio=factor/current;
+        return new Zoom(factor,(focusX-oldLeft)*ratio-focusX,(scrollY+focusY)*ratio-focusY);
+    }
     static final class Range{
         final int page,pw,ph,sx,sy,ex,ey;
         final float top,sh;

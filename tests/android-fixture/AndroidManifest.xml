@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.leafreader.qafixturefd">
+<uses-sdk android:minSdkVersion="28" android:targetSdkVersion="30"/>
+<application android:label="Leaf Public Fixture FD" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:extractNativeLibs="false">
+<activity android:name=".OpenFixture" android:exported="true" android:launchMode="singleTop"/>
+<provider android:name=".FixtureProvider" android:authorities="org.leafreader.qafixturefd.publicfixture" android:exported="false" android:grantUriPermissions="true"/>
+</application></manifest>

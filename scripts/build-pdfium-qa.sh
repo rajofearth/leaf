@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build only the separate PDFium QA APK. Never signs with release keys or publishes a release.
+# Build isolated PDFium QA by default, or unsigned production-format RC with LEAF_PDF_PRODUCTION=1. Never signs or publishes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(realpath "${LEAF_TOOLCHAIN_DIR:-$PWD/toolchain/release}")"
@@ -8,11 +8,17 @@ export ECJ_JAR="$ROOT/ecj.jar" SDK_PLATFORM="$ROOT/sdk/android-11" BUILD_TOOLS="
 export BLOOD_BIN="$ROOT/blood/blood" BLOOD_STD_STORE="$ROOT/blood/std-store" NDK_BIN="$ROOT/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export BLOOD_CACHE_DIR="$(mktemp -d -t leaf-blood.XXXXXX)"
 trap 'rm -rf "$BLOOD_CACHE_DIR"' EXIT
-mkdir -p build/pdf-classes build/pdf-dex dist/pdfium-qa
+mode=qa; app_id=org.leafreader.pdfcandidatefd; version=0.18.0-pdfiumqa.3; out=dist/pdfium-qa
+if [[ "${LEAF_PDF_PRODUCTION:-0}" == 1 ]]; then
+    mode=production; app_id=org.leafreader.office; version=$(sed -n 's/^VERSION_NAME=//p' version.properties); out=dist/pdfium-candidate
+fi
+mkdir -p build/pdf-classes build/pdf-dex "$out"
 bash experiments/pdfium/fetch.sh android "$PDFIUM"
 bash scripts/test-office.sh
 java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/BoundedInputCopy.java tests/BoundedInputCopyTest.java
 java -Xmx64m -cp build/model org.leafreader.BoundedInputCopyTest
+java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/ReaderInput.java tests/ReaderInputTest.java
+java -Xmx64m -cp build/model org.leafreader.ReaderInputTest
 java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/PdfViewport.java tests/PdfViewportTest.java
 java -Xmx64m -cp build/model org.leafreader.PdfViewportTest
 bash build-native.sh
@@ -21,7 +27,7 @@ bash build-native.sh
     -I "$PDFIUM/include" -I experiments/pdfium experiments/pdfium/leaf_pdf.c experiments/pdfium/jni.c \
     -L "$PDFIUM/lib" -lpdfium -ljnigraphics -o build/libleafpdf.so
 "$NDK_BIN/llvm-strip" --strip-unneeded build/libleafpdf.so
-python3 tools/pdfium-manifest.py build/PdfiumManifest.xml
+python3 tools/pdfium-manifest.py build/PdfiumManifest.xml "$mode"
 mkdir -p build/pdf-assets
 cp -a app/src/main/assets/. build/pdf-assets/
 mkdir -p build/pdf-assets/licenses/pdfium
@@ -39,15 +45,25 @@ with zipfile.ZipFile('build/pdf-base.apk') as src,zipfile.ZipFile('build/pdf-una
     for n in ('libleafcsv.so','libleafcsv_core.so','libleafpdf.so'):out.write('build/'+n,'lib/arm64-v8a/'+n,compress_type=zipfile.ZIP_STORED)
     out.write(sys.argv[1]+'/lib/libpdfium.so','lib/arm64-v8a/libpdfium.so',compress_type=zipfile.ZIP_STORED)
 PY
-apk="dist/pdfium-qa/Leaf-0.18.0-pdfiumqa.2-arm64-v8a-unsigned.apk"
-"$BUILD_TOOLS/zipalign" -f -p 4 build/pdf-unaligned.apk "$apk"
-"$BUILD_TOOLS/zipalign" -c -p 4 "$apk"
-"$BUILD_TOOLS/aapt2" dump badging "$apk" > dist/pdfium-qa/APK-BADGING.txt
-"$BUILD_TOOLS/aapt2" dump permissions "$apk" > dist/pdfium-qa/APK-PERMISSIONS.txt
-grep -q "package: name='org.leafreader.pdfcandidatefd'" dist/pdfium-qa/APK-BADGING.txt
-grep -q "native-code: 'arm64-v8a'" dist/pdfium-qa/APK-BADGING.txt
-! grep -q '^uses-permission:' dist/pdfium-qa/APK-PERMISSIONS.txt
-python3 - "$apk" "$PDFIUM" <<'PY'
+apk="$out/Leaf-$version-arm64-v8a-unsigned.apk"
+input=build/pdf-unaligned.apk
+if [[ "${LEAF_RECOMPRESS_APK:-0}" == 1 ]];then
+    rm -f build/pdf-production-recompressed.apk
+    python3 tools/recompress-qa-apk.py "$input" build/pdf-production-recompressed.apk
+    input=build/pdf-production-recompressed.apk
+fi
+# r34 zipalign lacks -P 16. Align every stored entry to 16 KiB (including all .so files).
+"$BUILD_TOOLS/zipalign" -f 16384 "$input" "$apk"
+"$BUILD_TOOLS/zipalign" -c 16384 "$apk"
+python3 tools/verify-16k-native.py "$apk"
+"$BUILD_TOOLS/aapt2" dump badging "$apk" > "$out/APK-BADGING.txt"
+"$BUILD_TOOLS/aapt2" dump permissions "$apk" > "$out/APK-PERMISSIONS.txt"
+"$BUILD_TOOLS/aapt2" dump xmltree "$apk" --file AndroidManifest.xml > "$out/APK-MANIFEST.txt"
+grep -Fq 'org.leafreader.PDFIUM_ENABLED' "$out/APK-MANIFEST.txt"
+grep -q "package: name='$app_id'" "$out/APK-BADGING.txt"
+grep -q "native-code: 'arm64-v8a'" "$out/APK-BADGING.txt"
+! grep -q '^uses-permission:' "$out/APK-PERMISSIONS.txt"
+python3 - "$apk" "$PDFIUM" "$out" <<'PY'
 import hashlib,json,os,pathlib,sys,zipfile
 apk=pathlib.Path(sys.argv[1]);payload=pathlib.Path(sys.argv[2])
 with zipfile.ZipFile(apk) as z:
@@ -62,9 +78,9 @@ with zipfile.ZipFile(apk) as z:
     result={"unsigned_apk_bytes":apk.stat().st_size,"under_10m_decimal_apk_only":apk.stat().st_size<10_000_000,
             "installed_size_measured":False,"native_bytes":sum(e.file_size for e in z.infolist() if e.filename.startswith("lib/")),
             "all_notice_bytes_preserved":True,"extractNativeLibs":False}
-    pathlib.Path("dist/pdfium-qa/SIZE.json").write_text(json.dumps(result,indent=2)+"\n")
+    (pathlib.Path(sys.argv[3])/"SIZE.json").write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result))
 PY
 # No release signing or tag publication. Include a separate copy of source credits/notices.
-tar -czf dist/pdfium-qa/PDFIUM-NOTICES.tar.gz -C build/pdf-assets/licenses/pdfium .
-(cd dist/pdfium-qa; rm -f SHA256SUMS.txt; sha256sum ./* > ../../build/pdf-checksums; mv ../../build/pdf-checksums SHA256SUMS.txt)
+tar -czf "$out/PDFIUM-NOTICES.tar.gz" -C build/pdf-assets/licenses/pdfium .
+(cd "$out"; rm -f SHA256SUMS.txt; sha256sum ./* > ../../build/pdf-checksums; mv ../../build/pdf-checksums SHA256SUMS.txt)
