@@ -1,13 +1,13 @@
 name: Leaf PDFium production-format candidate (not published)
 on:
   push:
-    branches: [qa/pdfium-production]
+    branches: [qa/reader-material3-production]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   candidate:
-    if: github.ref == 'refs/heads/qa/pdfium-production'
+    if: github.ref == 'refs/heads/qa/reader-material3-production'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

@@ -3,10 +3,10 @@
 # reject a different signer, absent key or unexpected branch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ "${GITHUB_REF:-}" == refs/heads/qa/pdfium-production ]]
+[[ "${GITHUB_REF:-}" == refs/heads/qa/reader-material3-production ]]
 : "${LEAF_RELEASE_KEY_B64:?Missing release key}" "${LEAF_RELEASE_PASSWORD:?Missing release password}"
 version=$(sed -n 's/^VERSION_NAME=//p' version.properties)
-[[ "$version" == 0.18.0-rc.1 ]]
+[[ "$version" == 0.18.0 ]]
 root="${LEAF_TOOLCHAIN_DIR:-$PWD/toolchain/release}"
 bt="$root/sdk/android-14";out=dist/pdfium-candidate
 key=$(mktemp -t leaf-production-candidate.XXXXXX.p12)
@@ -23,6 +23,6 @@ EXPECTED='d78cb7dc4f3f0450fd46e8f7af462017a3be7a2efad488f305429d32fb125bae'
 grep -Fx 'Number of signers: 1' "$out/APK-SIGNATURE.txt"
 "$bt/zipalign" -c 16384 "$signed"
 python3 tools/verify-16k-native.py "$signed"
-"$bt/aapt2" dump badging "$signed" | grep -F "package: name='org.leafreader.office' versionCode='180003' versionName='$version'"
+"$bt/aapt2" dump badging "$signed" | grep -F "package: name='org.leafreader.office' versionCode='180004' versionName='$version'"
 rm -f "$unsigned" "$signed.idsig"
 (cd "$out";rm -f SHA256SUMS.txt;sha256sum ./* > ../../build/pdf-candidate-checksums;mv ../../build/pdf-candidate-checksums SHA256SUMS.txt)
