@@ -11,10 +11,10 @@ if production:
     version=dict(line.split('=',1) for line in Path('version.properties').read_text().splitlines() if line)
     r.set(A+'versionName',version['VERSION_NAME']);r.set(A+'versionCode',version['VERSION_CODE'])
 else:
-    r.set('package','org.leafreader.pdfcandidatefd');r.set(A+'versionName','0.18.0-pdfiumqa.3')
+    r.set('package','org.leafreader.readerqa');r.set(A+'versionName','0.18.0-readerqa.1')
     r.set(A+'versionCode','180003')
 app=r.find('application')
-app.set(A+'label','Leaf' if production else 'Leaf PDF FD QA')
+app.set(A+'label','Leaf' if production else 'Leaf Reader QA')
 ET.SubElement(app,'meta-data',{A+'name':'org.leafreader.PDFIUM_ENABLED',A+'value':'true'})
 for intent in app.find('activity').findall('intent-filter'):
     if intent.find('action').get(A+'name')=='android.intent.action.VIEW':

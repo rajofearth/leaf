@@ -39,3 +39,17 @@ archive('xlsx-search.xlsx',{
     'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{s}"><sheetData><row r="1"><c r="A1" s="1"><v>1180</v></c><c r="B1" s="2"><v>44256</v></c><c r="C1" s="3"><v>0.1234</v></c><c r="D1" t="s"><v>0</v></c><c r="E1" t="inlineStr"><is><r><t>京都</t></r><r><t>府</t></r><rPh sb="0" eb="3"><t>きょうと</t></rPh></is></c><c r="F1" t="b"><v>1</v></c><c r="G1" t="str"><f>"cached string"</f><v>cached string</v></c><c r="H1" t="inlineStr"><is><t>1,180</t></is></c><c r="I1" t="e"><f>1/0</f><v>#DIV/0!</v></c><c r="J1" s="1"><f>590*2</f><v>1180</v></c></row></sheetData></worksheet>'})
 
 for p in sorted(out.iterdir()):print(p.name,p.stat().st_size)
+# A chart referencing local stored values without its own chart cache.
+xdr='http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing'
+ch='http://schemas.openxmlformats.org/drawingml/2006/chart'
+a='http://schemas.openxmlformats.org/drawingml/2006/main'
+archive('chart-ref.xlsx',{
+ 'xl/workbook.xml':f'<workbook xmlns="{s}" xmlns:r="{r}"><sheets><sheet name="Metrics" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':f'<Relationships xmlns="{rels}"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+ 'xl/styles.xml':f'<styleSheet xmlns="{s}"><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="3"/></cellXfs></styleSheet>',
+ 'xl/worksheets/sheet1.xml':f'<worksheet xmlns="{s}" xmlns:r="{r}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Metric</t></is></c><c r="B1" t="inlineStr"><is><t>Value</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Revenue</t></is></c><c r="B2" s="1"><v>1180</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Costs</t></is></c><c r="B3" s="1"><v>400</v></c></row></sheetData><drawing r:id="draw1"/></worksheet>',
+ 'xl/worksheets/_rels/sheet1.xml.rels':f'<Relationships xmlns="{rels}"><Relationship Id="draw1" Target="/xl/drawings/drawing1.xml"/></Relationships>',
+ 'xl/drawings/drawing1.xml':f'<xdr:wsDr xmlns:xdr="{xdr}" xmlns:c="{ch}" xmlns:r="{r}"><xdr:oneCellAnchor><xdr:from><xdr:col>3</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="5000000" cy="3000000"/><c:chart r:id="chart1"/><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>',
+ 'xl/drawings/_rels/drawing1.xml.rels':f'<Relationships xmlns="{rels}"><Relationship Id="chart1" Target="/xl/charts/chart1.xml"/></Relationships>',
+ 'xl/charts/chart1.xml':f'<c:chartSpace xmlns:c="{ch}" xmlns:a="{a}"><c:chart><c:title><a:t>Synthetic metrics</a:t></c:title><c:plotArea><c:barChart><c:barDir val="col"/><c:ser><c:tx><c:strRef><c:f>\'Metrics\'!B1</c:f></c:strRef></c:tx><c:cat><c:numRef><c:f>\'Metrics\'!$A$2:$A$3</c:f></c:numRef></c:cat><c:val><c:numRef><c:f>\'Metrics\'!$B$2:$B$3</c:f></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>'
+})

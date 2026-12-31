@@ -140,7 +140,51 @@ public final class DocumentEngine {
                 ok=true;
             }finally{if(!ok)zip.close();}
         }
-        public List<WorkbookCharts.Chart> charts(int sheet)throws Exception{return kind.equals("xlsx")?WorkbookCharts.read(zip,sheets.get(sheet).path):Collections.emptyList();}
+        public List<WorkbookCharts.Chart> charts(int sheet)throws Exception{
+            if(!kind.equals("xlsx"))return Collections.emptyList();
+            List<WorkbookCharts.Chart> out=WorkbookCharts.read(zip,sheets.get(sheet).path);
+            populateMissingChartCaches(out);return out;
+        }
+        static final class ChartNeed{
+            final WorkbookCharts.Chart chart;final WorkbookCharts.Series series;final int target,index;
+            ChartNeed(WorkbookCharts.Chart c,WorkbookCharts.Series s,int t,int i){chart=c;series=s;target=t;index=i;}
+        }
+        void populateMissingChartCaches(List<WorkbookCharts.Chart> charts)throws Exception{
+            // A single bounded SAX scan per needed worksheet. Never evaluate a
+            // chart formula: only simple local 1-D references to stored values.
+            Map<Integer,Map<Long,List<ChartNeed>>> plans=new LinkedHashMap<>();
+            int budget=4096;
+            for(WorkbookCharts.Chart chart:charts)for(WorkbookCharts.Series series:chart.series){
+                String[] refs={series.name.isEmpty()?series.nameRef:"",series.cats.isEmpty()?series.catRef:"",series.vals.isEmpty()?series.valRef:"",series.x.isEmpty()?series.xRef:""};
+                for(int target=0;target<refs.length;target++){
+                    WorkbookCharts.CellRange range=WorkbookCharts.localRange(refs[target]);if(range==null||range.count>budget||(target==0&&range.count!=1))continue;
+                    int sheet=-1;for(int k=0;k<sheets.size();k++)if(sheets.get(k).name.equalsIgnoreCase(range.sheet)&&sheets.get(k).path.startsWith("xl/worksheets/")){sheet=k;break;}
+                    if(sheet<0||(!plans.containsKey(sheet)&&plans.size()>=8))continue;
+                    Map<Long,List<ChartNeed>> cells=plans.computeIfAbsent(sheet,k->new HashMap<>());
+                    for(int i=0;i<range.count;i++){
+                        int row=range.row+i*range.dr,col=range.col+i*range.dc;
+                        cells.computeIfAbsent((long)row*16384+col,k->new ArrayList<>()).add(new ChartNeed(chart,series,target,i));
+                    }budget-=range.count;
+                }
+            }
+            for(Map.Entry<Integer,Map<Long,List<ChartNeed>>> plan:plans.entrySet()){
+                Map<Long,List<ChartNeed>> cells=plan.getValue();HashSet<Integer> rows=new HashSet<>();int last=0;
+                for(long key:cells.keySet()){int row=(int)(key/16384);rows.add(row);last=Math.max(last,row);}
+                final int end=last;
+                try{xml(zip,sheets.get(plan.getKey()).path,new XlsxCells(){
+                    @Override void beginRow(int row)throws SAXException{if(row>end)throw new Done();}
+                    @Override boolean interested(int row){return rows.contains(row);}
+                    @Override void cell(int row,int col,String raw,short style,byte type){
+                        List<ChartNeed> needs=cells.get((long)row*16384+col);if(needs==null||raw.isEmpty()||type==3)return;
+                        for(ChartNeed need:needs){
+                            if(need.target==0){need.series.name=raw;need.chart.worksheetValues=true;}
+                            else if(need.target==1){need.series.cats.putIfAbsent(need.index,type==0?styles.formatted(raw,styles.style(style)):raw);need.chart.worksheetValues=true;}
+                            else if(type==0)try{double value=Double.parseDouble(raw);if(Double.isFinite(value)){(need.target==2?need.series.vals:need.series.x).putIfAbsent(need.index,value);need.chart.worksheetValues=true;}}catch(NumberFormatException ignored){}
+                        }
+                    }
+                });}catch(Exception ignored){/* retain existing caches and parsed drawings on unsupported values */}
+            }
+        }
         public SheetPage page(int sheet,int start)throws Exception{return page(sheet,start,0);}
         public SheetPage page(int sheet,int start,int firstCol)throws Exception{
             if(sheet<0||sheet>=sheets.size()||start<1||firstCol<0||firstCol>16383)throw new IOException("Invalid sheet or row.");

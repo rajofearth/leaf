@@ -8,7 +8,7 @@ export ECJ_JAR="$ROOT/ecj.jar" SDK_PLATFORM="$ROOT/sdk/android-11" BUILD_TOOLS="
 export BLOOD_BIN="$ROOT/blood/blood" BLOOD_STD_STORE="$ROOT/blood/std-store" NDK_BIN="$ROOT/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export BLOOD_CACHE_DIR="$(mktemp -d -t leaf-blood.XXXXXX)"
 trap 'rm -rf "$BLOOD_CACHE_DIR"' EXIT
-mode=qa; app_id=org.leafreader.pdfcandidatefd; version=0.18.0-pdfiumqa.3; out=dist/pdfium-qa
+mode=qa; app_id=org.leafreader.readerqa; version=0.18.0-readerqa.1; out=dist/pdfium-qa
 if [[ "${LEAF_PDF_PRODUCTION:-0}" == 1 ]]; then
     mode=production; app_id=org.leafreader.office; version=$(sed -n 's/^VERSION_NAME=//p' version.properties); out=dist/pdfium-candidate
 fi
@@ -19,6 +19,8 @@ java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafrea
 java -Xmx64m -cp build/model org.leafreader.BoundedInputCopyTest
 java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/ReaderInput.java tests/ReaderInputTest.java
 java -Xmx64m -cp build/model org.leafreader.ReaderInputTest
+java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/ReaderChromeModel.java tests/ReaderChromeModelTest.java
+java -Xmx64m -cp build/model org.leafreader.ReaderChromeModelTest
 java -jar "$ECJ_JAR" -17 -proc:none -d build/model app/src/main/java/org/leafreader/PdfViewport.java tests/PdfViewportTest.java
 java -Xmx64m -cp build/model org.leafreader.PdfViewportTest
 bash build-native.sh

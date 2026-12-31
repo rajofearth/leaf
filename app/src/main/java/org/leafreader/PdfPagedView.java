@@ -27,7 +27,7 @@ final class PdfPagedView extends View {
         super(a);owner=a;document=d;prefix=new double[d.ratios.length+1];
         for(int i=0;i<d.ratios.length;i++)prefix[i+1]=prefix[i]+d.ratios[i]+.018;
         fling=new OverScroller(a);
-        setContentDescription("PDF document. Swipe to scroll, pinch to zoom, double tap to fit width.");
+        setContentDescription("PDF document. Tap to show controls; swipe to scroll; pinch to zoom.");setClickable(true);setFocusable(true);
         pinch=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
             @Override public boolean onScaleBegin(ScaleGestureDetector s){fling.forceFinished(true);return true;}
             @Override public boolean onScale(ScaleGestureDetector s){zoomAt(s.getScaleFactor(),s.getFocusX(),s.getFocusY());return true;}
@@ -36,10 +36,10 @@ final class PdfPagedView extends View {
         gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
             @Override public boolean onDown(MotionEvent e){fling.forceFinished(true);return true;}
             @Override public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){
-                if(!pinch.isInProgress()){x+=dx;y+=dy;changed();}return true;
+                if(!pinch.isInProgress()){owner.readerScrolled();x+=dx;y+=dy;changed();}return true;
             }
             @Override public boolean onDoubleTap(MotionEvent e){zoomAt((zoom>1.05f?1:2.5f)/zoom,e.getX(),e.getY());return true;}
-            @Override public boolean onSingleTapConfirmed(MotionEvent e){owner.toggleReaderChrome();return true;}
+            @Override public boolean onSingleTapConfirmed(MotionEvent e){return performClick();}
             @Override public boolean onFling(MotionEvent a,MotionEvent b,float vx,float vy){
                 if(maxY()<Integer.MAX_VALUE){fling.fling((int)x,(int)y,-(int)vx,-(int)vy,0,(int)maxX(),0,(int)maxY());postInvalidateOnAnimation();}
                 return true;
@@ -67,6 +67,7 @@ final class PdfPagedView extends View {
         float old=width();base=Math.max(1,w-owner.dp(10));
         if(oldW>0)y*=width()/old;changed();
     }
+    @Override public boolean performClick(){super.performClick();owner.toggleReaderChrome();return true;}
     @Override public boolean onTouchEvent(MotionEvent e){
         int action=e.getActionMasked();
         if(action==MotionEvent.ACTION_DOWN)multiTouch=false;
