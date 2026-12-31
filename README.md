@@ -1,5 +1,7 @@
 # Leaf
 
+> **PDFium QA branch:** optional separate Android PDF candidate; not a release. See [native PDF QA results and build instructions](docs/PDFIUM-QA.md). The normal Office package remains separate.
+
 **A lightweight offline Office document reader for Android.** Native Java interface with a Blood-powered CSV engine. No account, no network permission, no telemetry, no WebView.
 
 [Releases](https://github.com/rajofearth/Leaf/releases) · [Build from source](docs/BUILD.md) · [MIT license](LICENSE)
