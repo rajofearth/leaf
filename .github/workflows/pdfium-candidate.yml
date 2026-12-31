@@ -18,7 +18,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: python3 -m pip install --no-deps --require-hashes --only-binary=:all: --target toolchain/zopfli -r requirements-pdfium-qa.txt
+      - run: |
+          python3 -m pip install --no-deps --require-hashes --only-binary=:all: --target toolchain/zopfli -r requirements-pdfium-qa.txt
       - run: bash scripts/test-pdfium-fd.sh
       - run: bash scripts/fetch-toolchain.sh
       - name: Build candidate, run host model and native packaging gates
