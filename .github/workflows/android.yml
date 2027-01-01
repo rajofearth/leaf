@@ -3,7 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*', '!v0.18.0']
+    tags: ['v*', '!v0.18.0', '!v0.18.1']
   workflow_dispatch:
 permissions:
   contents: read

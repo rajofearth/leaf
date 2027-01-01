@@ -1,5 +1,22 @@
-# Leaf Office 0.17.0-office.2 preview
+# Leaf 0.18.1
 
-Native read-only Word, spreadsheets and presentations with no network permission. This distinct Office-only package intentionally does not include PDF viewing or printing, books, standalone images or PDF engine dependency. Complex legacy DOC remains explicitly labeled reflow fallback; complete Office visual fidelity and F-Droid acceptance are not claimed. Original MIT code and third-party notices retained. Exact new release hardware validation is separate from historical Office renderer tests.
+A source-first Word reader polish update for the native Android app.
 
-First persistent-signing release of the same Office-only preview. The dedicated ARM64 release APK is signed by the Leaf Office release key; the CI fallback is explicitly unsigned if the signing configuration is unavailable. Source, certificate verification and checksums are included for signed builds. This is a prerelease, not a claim of complete format fidelity.
+- Word, PDF and the other document readers now reserve space for visible
+  controls, so the title and first lines are never covered. Swipe to read
+  fullscreen; tap to show the controls again.
+- Word's Cambria body text now uses the already-bundled Liberation Serif
+  substitute rather than a device-dependent generic font. No new font payload.
+- Approximate reflow mode preserves explicit run/text and highlight colors and
+  available cell fills instead of inventing a green table-header treatment.
+- No new permissions, network dependency or native engine; PDFium stays enabled.
+
+The isolated Android QA build passed real-device opening of the 30-page
+comparison document and the two-page synthetic mixed-font/color/table/image
+fixture, with title visible on first open, page breaks, and PDF chrome taps.
+Word layout remains approximate; complex documents and substituted font metrics
+can differ from Word or LibreOffice. Production-format signature and physical
+upgrade verification are required before publishing the exact signed candidate.
+
+ARM64 Android API 28+, package org.leafreader.office. Release certificate
+SHA-256 d78cb7dc4f3f0450fd46e8f7af462017a3be7a2efad488f305429d32fb125bae.
