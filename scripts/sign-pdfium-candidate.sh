@@ -3,12 +3,12 @@
 # reject a different signer, absent key or unexpected branch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ "${GITHUB_REF:-}" == refs/heads/qa/word-document-fidelity-release ]]
+[[ "${GITHUB_REF:-}" == refs/heads/qa/pdf-progressive-zoom-release ]]
 : "${LEAF_RELEASE_KEY_B64:?Missing release key}" "${LEAF_RELEASE_PASSWORD:?Missing release password}"
 version=$(sed -n 's/^VERSION_NAME=//p' version.properties)
-[[ "$version" == 0.18.1 ]]
+[[ "$version" == 0.18.2 ]]
 version_code=$(sed -n 's/^VERSION_CODE=//p' version.properties)
-[[ "$version_code" == 180005 ]]
+[[ "$version_code" == 180006 ]]
 root="${LEAF_TOOLCHAIN_DIR:-$PWD/toolchain/release}"
 bt="$root/sdk/android-14";out=dist/pdfium-candidate
 key=$(mktemp -t leaf-production-candidate.XXXXXX.p12)

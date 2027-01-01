@@ -1,22 +1,22 @@
-# Leaf 0.18.1
+# Leaf 0.18.2
 
-A source-first Word reader polish update for the native Android app.
+A responsive PDF pinch-zoom update for the native Android app.
 
-- Word, PDF and the other document readers now reserve space for visible
-  controls, so the title and first lines are never covered. Swipe to read
-  fullscreen; tap to show the controls again.
-- Word's Cambria body text now uses the already-bundled Liberation Serif
-  substitute rather than a device-dependent generic font. No new font payload.
-- Approximate reflow mode preserves explicit run/text and highlight colors and
-  available cell fills instead of inventing a green table-header treatment.
-- No new permissions, network dependency or native engine; PDFium stays enabled.
+- Previously cached PDF imagery stays visible and correctly positioned throughout
+  pinch zoom instead of disappearing while fresh raster tiles are rendered.
+- Bounded low-resolution page previews fill missing regions. New visible tiles
+  refine the image from the center outward; obsolete work is discarded.
+- Stable raster levels during pinch reduce unnecessary render changes; final
+  stationary output uses the full-quality bounded tile path.
+- No new permissions, font payload, network dependency or native renderer.
+  Word fidelity and reader controls from 0.18.1 remain unchanged.
 
-The isolated Android QA build passed real-device opening of the 30-page
-comparison document and the two-page synthetic mixed-font/color/table/image
-fixture, with title visible on first open, page breaks, and PDF chrome taps.
-Word layout remains approximate; complex documents and substituted font metrics
-can differ from Word or LibreOffice. Production-format signature and physical
-upgrade verification are required before publishing the exact signed candidate.
+On the physical OPPO A16e, the isolated QA build retained visible NASA handbook
+cover content during the same 40-step two-pointer pinch (~1.1 s) that caused the
+published version's upper page to go blank. Both were clear in the sampled final
+frame about 0.8 s later. No claim about FPS or final-render speed is made. Host
+viewport tests passed 83 assertions. Production-format signed upgrade and smoke
+checks are required before publishing the exact candidate.
 
-ARM64 Android API 28+, package org.leafreader.office. Release certificate
+ARM64, Android API 28+, package org.leafreader.office. Release certificate
 SHA-256 d78cb7dc4f3f0450fd46e8f7af462017a3be7a2efad488f305429d32fb125bae.

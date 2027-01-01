@@ -1,13 +1,13 @@
-name: Leaf 0.18.1 signed candidate (not published)
+name: Leaf 0.18.2 signed candidate (not published)
 on:
   push:
-    branches: [qa/word-document-fidelity-release]
+    branches: [qa/pdf-progressive-zoom-release]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   candidate:
-    if: github.ref == 'refs/heads/qa/word-document-fidelity-release'
+    if: github.ref == 'refs/heads/qa/pdf-progressive-zoom-release'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
