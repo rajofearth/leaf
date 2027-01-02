@@ -1,0 +1,1 @@
+Small offline reader for PDF, Word, spreadsheets and presentations.

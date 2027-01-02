@@ -1,0 +1,1 @@
+PDF pinch zoom keeps cached page imagery visible as sharper tiles render. Obsolete zoom work is discarded. Word fidelity fixes from 0.18.1 are retained. No new permissions or network dependency.

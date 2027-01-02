@@ -1,0 +1,8 @@
+Leaf is a compact document viewer for Android. Open local files through the Android file picker and read them without an account or network access. No advertising, telemetry or broad storage permission.
+
+• PDF: native page rendering, page navigation, search and progressive zoom.
+• Word and OpenDocument text: read-only text, tables and images, with paginated layouts where supported.
+• Excel, OpenDocument spreadsheets and CSV/TSV: sheets, grids, search and supported charts.
+• PowerPoint and OpenDocument presentations: read-only slide previews.
+
+This is a reader, not an Office editing suite. Complex document styling, forms, fonts and charts can vary from the original editor. Supports Android 9 and later on ARM64 devices.

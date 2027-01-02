@@ -41,6 +41,12 @@ cp -a "$PDFIUM/LICENSE" "$PDFIUM/licenses" "$PDFIUM/VERSION" "$PDFIUM/args.gn" "
 "$BUILD_TOOLS/aapt2" link -I "$SDK_PLATFORM/android.jar" --manifest build/PdfiumManifest.xml -A build/pdf-assets -o build/pdf-base.apk build/pdf-res.zip
 java -jar "$ECJ_JAR" -1.8 -proc:none -bootclasspath "$SDK_PLATFORM/android.jar:$BUILD_TOOLS/core-lambda-stubs.jar" -d build/pdf-classes $(find app/src/main/java -name '*.java'|sort)
 "$BUILD_TOOLS/d8" --min-api 28 --lib "$SDK_PLATFORM/android.jar" --output build/pdf-dex $(find build/pdf-classes -name '*.class'|sort)
+# Opt-in source-build preflight only: fixed APK ZIP entry times, attributes and ordering.
+# The existing release assembly remains unchanged unless explicitly selected.
+if [[ "${LEAF_REPRODUCIBLE_ZIP:-0}" == 1 ]];then
+    rm -f build/pdf-unaligned.apk
+    python3 tools/reproducible-apk.py assemble build/pdf-base.apk build/pdf-dex build "$PDFIUM" build/pdf-unaligned.apk
+else
 python3 - "$PDFIUM" <<'PY'
 import glob,os,sys,zipfile
 with zipfile.ZipFile('build/pdf-base.apk') as src,zipfile.ZipFile('build/pdf-unaligned.apk','w') as out:
@@ -49,6 +55,7 @@ with zipfile.ZipFile('build/pdf-base.apk') as src,zipfile.ZipFile('build/pdf-una
     for n in ('libleafcsv.so','libleafcsv_core.so','libleafpdf.so'):out.write('build/'+n,'lib/arm64-v8a/'+n,compress_type=zipfile.ZIP_STORED)
     out.write(sys.argv[1]+'/lib/libpdfium.so','lib/arm64-v8a/libpdfium.so',compress_type=zipfile.ZIP_STORED)
 PY
+fi
 apk="$out/Leaf-$version-arm64-v8a-unsigned.apk"
 input=build/pdf-unaligned.apk
 if [[ "${LEAF_RECOMPRESS_APK:-0}" == 1 ]];then
